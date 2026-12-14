@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/dts-v1/;
+
+/ {
+	model = "HP Pro x3 (RAPTOR)";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	/* Match the RAPTOR entries in the stock 7.1.2 appended DTB bundle. */
+	qcom,msm-id = <246 0x20001>, <246 0x30000>, <246 0x30001>;
+	qcom,board-id = <0x1f 0>, <0x1f 1>, <0x1f 2>, <0x1f 3>;
+	qcom,pmic-id = <0x20009 0x2000a 0 0>;
+
+	chosen { };
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0 0x80000000 0 0>;
+	};
+
+	lk2nd {
+		model = "HP Pro x3 (RAPTOR)";
+		compatible = "hp,raptor";
+	};
+};
