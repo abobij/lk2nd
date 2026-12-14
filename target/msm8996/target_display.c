@@ -74,7 +74,11 @@
 /* GPIO configuration                                                        */
 /*---------------------------------------------------------------------------*/
 static struct gpio_pin reset_gpio = {
+#if RAPTOR_TD4322
+  "msmgpio", 89, 3, 1, 0, 1
+#else
   "msmgpio", 8, 3, 1, 0, 1
+#endif
 };
 
 static struct gpio_pin lcd_reg_en = {	/* boost regulator */
@@ -577,6 +581,11 @@ int target_panel_reset(uint8_t enable, struct panel_reset_sequence *resetseq,
 	uint32_t i = 0;
 
 	if (enable) {
+#if RAPTOR_TD4322
+		/* TD4322 TE uses GPIO 10, mux function 1 (mdp_vsync). */
+		gpio_tlmm_config(10, 1, GPIO_INPUT, GPIO_PULL_DOWN, GPIO_2MA,
+				 GPIO_ENABLE);
+#endif
 		gpio_tlmm_config(reset_gpio.pin_id, 0,
 				reset_gpio.pin_direction, reset_gpio.pin_pull,
 				reset_gpio.pin_strength, reset_gpio.pin_state);
@@ -656,10 +665,24 @@ static void wled_init(struct msm_panel_info *pinfo)
 int target_ldo_ctrl(uint8_t enable, struct msm_panel_info *pinfo)
 {
 	uint32_t val = BIT(1) | BIT(13) | BIT(27);
+#if RAPTOR_TD4322
+	struct pm8x41_mpp mpp = {
+		.base = PM8x41_MMP4_BASE,
+		.vin = MPP_VIN0,
+		.mode = MPP_LOW,
+	};
+#endif
 
 	if (enable) {
 		regulator_enable(val);
 		mdelay(10);
+#if RAPTOR_TD4322
+		/* Hold the backlight PWM low while the panel bias comes up. */
+		pmi8994_config_mpp_slave_id(PMIC_MPP_SLAVE_ID);
+		pm8x41_config_output_mpp(&mpp);
+		pm8x41_enable_mpp(&mpp, MPP_ENABLE);
+		mdelay(20);
+#endif
 		wled_init(pinfo);
 		qpnp_ibb_enable(true);	/* +5V and -5V */
 		mdelay(20);
@@ -670,6 +693,10 @@ int target_ldo_ctrl(uint8_t enable, struct msm_panel_info *pinfo)
 		if (pinfo->lcd_reg_en)
 			lcd_reg_disable();
 
+#if RAPTOR_TD4322
+		pmi8994_config_mpp_slave_id(PMIC_MPP_SLAVE_ID);
+		pm8x41_enable_mpp(&mpp, MPP_DISABLE);
+#endif
 		regulator_disable(val);
 	}
 

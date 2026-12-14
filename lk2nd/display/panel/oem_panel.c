@@ -11,7 +11,11 @@
 
 #include <lk2nd/panel.h>
 
+#if RAPTOR_TD4322
+#include "generated/lk_panel_td4322_1080p_cmd.h"
+#else
 #include "generated/panels.h"
+#endif
 
 #if TARGET_MSM8916
 uint32_t panel_regulator_settings[] = {
