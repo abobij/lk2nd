@@ -127,6 +127,37 @@ void debug_init(void)
 #endif
 }
 
+#if WITH_DEBUG_FBCON && WITH_DEV_FBCON
+static bool fbcon_debug_enabled = true;
+
+void fbcon_debug_set_enabled(bool enable)
+{
+	fbcon_debug_enabled = enable;
+}
+
+void fbcon_debug_replay_log(void)
+{
+#if WITH_DEBUG_LOG_BUF
+	unsigned i;
+	unsigned count;
+
+	if (!fbcon_debug_enabled || !fbcon_display())
+		return;
+
+	if (log.header.size_written >= log.header.max_size) {
+		for (i = log.header.idx; i < log.header.max_size; i++)
+			fbcon_putc(log.data[i], 0);
+		count = log.header.idx;
+	} else {
+		count = log.header.idx;
+	}
+	for (i = 0; i < count; i++)
+		fbcon_putc(log.data[i], 0);
+	fbcon_flush();
+#endif
+}
+#endif
+
 void _dputc(char c)
 {
 #if WITH_DEBUG_LOG_BUF
@@ -142,7 +173,8 @@ void _dputc(char c)
 	uart_putc(0, c);
 #endif
 #if WITH_DEBUG_FBCON && WITH_DEV_FBCON
-	fbcon_putc(c, 0);
+	if (fbcon_debug_enabled)
+		fbcon_putc(c, 0);
 #endif
 #if WITH_DEBUG_JTAG
 	jtag_dputc(c);

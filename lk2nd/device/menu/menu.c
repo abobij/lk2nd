@@ -21,6 +21,11 @@
 // Defined in app/aboot/aboot.c
 extern void cmd_continue(const char *arg, void *data, unsigned sz);
 
+#if ENABLE_DOOM
+extern void lk2nd_doom_run(const void *wad_data, unsigned int wad_size);
+extern volatile bool lk2nd_doom_active;
+#endif
+
 #define FONT_WIDTH	(5+1)
 #define FONT_HEIGHT	12
 #define MIN_LINE	40
@@ -99,6 +104,11 @@ static uint16_t wait_key(void)
 	while (!(keycode = lk2nd_boot_pressed_key()))
 		thread_sleep(1);
 
+#if ENABLE_DOOM
+	while (lk2nd_doom_active)
+		thread_sleep(50);
+#endif
+
 	press_start = current_time();
 
 	while (lk2nd_keys_pressed(keycode)) {
@@ -133,6 +143,9 @@ static void opt_recovery(void)
 static void opt_bootloader(void) { reboot_device(FASTBOOT_MODE); }
 static void opt_edl(void)        { reboot_device(EMERGENCY_DLOAD); }
 static void opt_shutdown(void)   { shutdown_device(); }
+#if ENABLE_DOOM
+static void opt_doom(void)       { lk2nd_doom_run(NULL, 0); }
+#endif
 
 static struct {
 	char *name;
@@ -141,6 +154,9 @@ static struct {
 } menu_options[] = {
 	{ "  Reboot  ", GREEN,  opt_reboot },
 	{ " Continue ", WHITE,  opt_continue },
+#if ENABLE_DOOM
+	{ "   DOOM   ", RED,    opt_doom },
+#endif
 	{ " Recovery ", ORANGE, opt_recovery },
 	{ "Bootloader", ORANGE, opt_bootloader },
 	{ "    EDL   ", RED,    opt_edl },
@@ -169,6 +185,14 @@ void display_fastboot_menu(void)
 	if (!fb)
 		return;
 
+#if WITH_DEBUG_FBCON && WITH_DEV_FBCON
+	{
+		extern void fbcon_debug_set_enabled(bool enable);
+		fbcon_debug_set_enabled(false);
+	}
+#endif
+
+redraw_menu:
 	/*
 	 * Make sure the specified line lenght fits on the screen.
 	 */
@@ -245,6 +269,10 @@ void display_fastboot_menu(void)
 	scale_factor = old_scale;
 	incr = FONT_HEIGHT * scale_factor;
 	while (true) {
+#if ENABLE_DOOM
+		while (lk2nd_doom_active)
+			thread_sleep(50);
+#endif
 		y = y_menu;
 		fbcon_clear_msg(y / FONT_HEIGHT, (y / FONT_HEIGHT + ARRAY_SIZE(menu_options) * scale_factor));
 		for (i = 0; i < ARRAY_SIZE(menu_options); ++i) {
@@ -268,7 +296,7 @@ void display_fastboot_menu(void)
 				menu_options[sel].name
 			);
 			menu_options[sel].action();
-			break;
+			goto redraw_menu;
 		case KEY_VOLUMEUP:
 			if (sel == 0)
 				sel = ARRAY_SIZE(menu_options) - 1;

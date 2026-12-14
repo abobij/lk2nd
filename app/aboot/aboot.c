@@ -580,6 +580,8 @@ unsigned char *update_cmdline(const char * cmdline)
 		cmdline_len += strlen(verity_mode) + strlen(vbvm[device.verity_mode].name);
 		cmdline_len += strlen(keymaster_v1);
 	}
+#else
+	cmdline_len += strlen(" androidboot.keymaster=1");
 #endif
 
 
@@ -849,6 +851,13 @@ unsigned char *update_cmdline(const char * cmdline)
 			src = keymaster_v1;
 			if(have_cmdline) --dst;
 			while ((*dst++ = *src++));
+		}
+#else
+		{
+			src = " androidboot.keymaster=1";
+			if(have_cmdline) --dst;
+			while ((*dst++ = *src++));
+			have_cmdline = 1;
 		}
 #endif
 
@@ -5120,16 +5129,24 @@ int splash_screen_mmc(void)
 	}
 
 	base = (uint8_t *) fb_display->base;
+	uint32_t splash_offset = 0;
 
-	if (mmc_read(ptn + PLL_CODES_OFFSET, (uint32_t *)(base + LOGO_IMG_OFFSET), blocksize)) {
+	if (mmc_read(ptn, (uint32_t *)(base + LOGO_IMG_OFFSET), blocksize)) {
 		dprintf(CRITICAL, "ERROR: Cannot read splash image header\n");
 		return -1;
 	}
 
 	header = (struct logo_img_header *)(base + LOGO_IMG_OFFSET);
 	if (splash_screen_check_header(header)) {
-		dprintf(CRITICAL, "ERROR: Splash image header invalid\n");
-		return -1;
+		splash_offset = PLL_CODES_OFFSET;
+		if (mmc_read(ptn + splash_offset, (uint32_t *)(base + LOGO_IMG_OFFSET), blocksize)) {
+			dprintf(CRITICAL, "ERROR: Cannot read splash image header\n");
+			return -1;
+		}
+		if (splash_screen_check_header(header)) {
+			dprintf(CRITICAL, "ERROR: Splash image header invalid\n");
+			return -1;
+		}
 	}
 
 	if (fb_display) {
@@ -5157,7 +5174,7 @@ int splash_screen_mmc(void)
 				return -1;
 			}
 
-			if (mmc_read(ptn + PLL_CODES_OFFSET + blocksize, (uint32_t *)(base + blocksize), readsize)) {
+			if (mmc_read(ptn + splash_offset + blocksize, (uint32_t *)(base + blocksize), readsize)) {
 				dprintf(CRITICAL, "ERROR: Cannot read splash image from partition\n");
 				return -1;
 			}
@@ -5178,13 +5195,13 @@ int splash_screen_mmc(void)
 			}
 
 			if (blocksize == LOGO_IMG_HEADER_SIZE) { /* read the content directly */
-				if (mmc_read((ptn + PLL_CODES_OFFSET + LOGO_IMG_HEADER_SIZE), (uint32_t *)base, readsize)) {
+				if (mmc_read((ptn + splash_offset + LOGO_IMG_HEADER_SIZE), (uint32_t *)base, readsize)) {
 					fbcon_clear();
 					dprintf(CRITICAL, "ERROR: Cannot read splash image from partition\n");
 					return -1;
 				}
 			} else {
-				if (mmc_read(ptn + PLL_CODES_OFFSET + blocksize ,
+				if (mmc_read(ptn + splash_offset + blocksize ,
 						(uint32_t *)(base + LOGO_IMG_OFFSET + blocksize), readsize)) {
 					dprintf(CRITICAL, "ERROR: Cannot read splash image from partition\n");
 					return -1;
@@ -5560,6 +5577,12 @@ void aboot_init(const struct app_descriptor *app)
 			display_image_on_screen();
 #else
 		target_display_init(device.display_panel);
+#endif
+#if WITH_DEBUG_FBCON && WITH_DEV_FBCON
+		{
+			extern void fbcon_debug_replay_log(void);
+			fbcon_debug_replay_log();
+		}
 #endif
 		dprintf(SPEW, "Display Init: Done\n");
 #if NO_ALARM_DISPLAY

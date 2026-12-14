@@ -63,7 +63,9 @@ endif
 DEFINES += GENERATE_CMDLINE_ONLY_FOR_ANDROID=1
 
 # Disable reading splash partition to avoid crashes on some devices
+ifneq ($(ENABLE_SPLASH_PARTITION), 1)
 DEFINES += DISABLE_SPLASH_PARTITION=1
+endif
 
 # Enable "fastboot oem help" for a list of supported fastboot commands
 DEFINES += FASTBOOT_HELP=1
@@ -79,4 +81,11 @@ include $(if $(filter msm8660 msm8960, $(TARGET)), lk2nd/project/msm8x60-late.mk
 # Enable extlinux boot module for all targets with eMMC/UFS
 ifeq ($(EMMC_BOOT), 1)
 MODULES += lk2nd/boot
+endif
+
+ifeq ($(ENABLE_DOOM), 1)
+ifeq ($(ENABLE_DISPLAY), 1)
+MODULES += lk2nd/app/doom
+DEFINES += ENABLE_DOOM=1
+endif
 endif
